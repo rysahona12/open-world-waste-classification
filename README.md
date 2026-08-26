@@ -13,6 +13,7 @@ A vision-language waste classifier that refuses to guess: it classifies what it 
 **Raisa Mahabub Ahona**
 **Sumaya Suimee**
 
+Supervisor: **Dr. Riasat Khan**, Associate Professor
 Department of Electrical and Computer Engineering, North South University
 
 ## 🚀 Executive Summary
@@ -60,6 +61,83 @@ An object the model has never encountered. Rather than forcing it into the neare
 - 🔌 **Detector-Agnostic Scoring** — the server reads which detector the checkpoint was calibrated with instead of assuming one
 - 🌐 **Zero Hardcoded State** — the interface reads its category lists live from `/health`, so retraining can never desynchronise the UI
 - 🔒 **Fully Local** — no network calls at inference, no telemetry, no image upload
+
+## 🏗️ Technical Architecture
+
+### 1. Frozen Backbone, Trained Head
+
+The vision-language encoder is never updated. Only a lightweight projection head and a linear classifier are trained, which keeps the checkpoint at 2.7 MB and allows features to be computed once and cached:
+
+```
+image → frozen OpenCLIP ViT-B/16 → 512-d feature
+      → projection head (trained)  → 256-d embedding
+      → prototype comparison       → known | unknown
+```
+
+### 2. Prototype-Based Decisions
+
+Each category is represented by the mean embedding of its training instances. Classification is nearest-prototype assignment under cosine similarity; rejection is the same quantity thresholded. Because both derive from one computation, the similarity chart shown to the user is the decision rather than a story told about it:
+
+```python
+def unknown_score(z):
+    """Higher means more likely unknown."""
+    return -(F.normalize(z, dim=1) @ prototypes.t()).max(1).values
+```
+
+### 3. Detector-Agnostic Scoring
+
+An operating threshold is only meaningful on the scale of the detector it was calibrated with. Rather than hardcoding one, the server reads the detector from the checkpoint — a mismatch here would silently mark every input as unknown:
+
+```python
+det = STATE["detector"]
+if det in ("Prototype", "Mahalanobis"):
+    return -(F.normalize(z, dim=1) @ STATE["protos"].t()).max(1).values
+logits = STATE["head"](z)
+if det in ("CE+Energy", "VOS"):
+    return -torch.logsumexp(logits, dim=1)
+if det == "MaxLogit":
+    return -logits.max(1).values
+return -logits.softmax(1).max(1).values
+```
+
+### 4. Grad-CAM Through a Frozen Encoder
+
+The backbone is frozen, but gradients still flow through it, so the saliency map is genuine rather than decorative. Gradients are temporarily re-enabled, a hook captures the final block's activations, and the tensor layout is normalised because `open_clip` emits either `LND` or `NLD` depending on version:
+
+```python
+h1 = block.register_forward_hook(fwd)
+h2 = block.register_full_backward_hook(bwd)
+logit = head(proj(clip.encode_image(pixel)))[0, target_idx]
+logit.backward()
+
+if a.shape[0] != 1 and a.shape[1] == 1:          # LND → NLD
+    a, g = a.permute(1, 0, 2), g.permute(1, 0, 2)
+cam = (a * g.mean(0, keepdim=True)).sum(-1)[1:]  # drop the CLS token
+```
+
+### 5. Open-Vocabulary Naming
+
+When an item is rejected, a generative captioning model describes it and a rule-based extractor reduces the caption to a head-noun phrase. No candidate vocabulary is supplied at any point, so the label space is genuinely open — the system can propose a name for a category nobody anticipated:
+
+```python
+def extract_object_phrase(caption):
+    """'a white crumpled paper texture background' → 'paper'"""
+    content = [w for w in tokens if w.isalpha() and w not in STOPWORDS]
+    head = last_index_not_in(content, MODIFIERS)   # skip colours, sizes, quantities
+    ...
+```
+
+Earlier versions took the first two content words, which produced artefacts such as `balls dough`. Selecting backwards to the last non-modifier token fixed it.
+
+### 6. Live-Bound Interface
+
+The frontend holds no category lists of its own. It fetches them from `/health` on mount, so the counts, the chips and the descriptive copy always match whichever checkpoint is loaded:
+
+```tsx
+useEffect(() => {
+  fetch(`${API}/health`).then(r => r.json()).then(setHealth)
+}, [])
+```
 
 ## 🔌 API
 

@@ -1,0 +1,47 @@
+
+owwaste/
+owwaste_core.py
+*.ipynb
+results/
+tables/
+raw/
+clusters/
+figures/
+owwaste_deploy/
+*.pt
+*.pth
+*.safetensors
+disclosure_checklist.csv
+all_runs_summary.csv
+table*.csv
+environment.json
+smoke_tests.py
+extract_core.py
+
+# ─── Large downloads ───
+models/
+cache/
+wheels/
+taco_crops/
+node_modules/
+.next/
+out/
+
+# ─── Environments ───
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.local
+
+# ─── OS / editor ───
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# ─── Datasets ───
+data/
+*.zip
+demo_images/

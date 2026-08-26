@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Open-World Waste Classification</title>
+<style>
+  :root{
+    --bg:#0a1420; --bg2:#0f2233;
+    --fg:#e8f1f8; --muted:#8fa8bd;
+    --primary:#22c39a; --primary-fg:#04231a;
+    --amber:#f0a848; --border:rgba(255,255,255,.10);
+    --glass:rgba(255,255,255,.055); --glass2:rgba(255,255,255,.035);
+    --r:22px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Segoe UI Variable Display","Segoe UI",ui-sans-serif,system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(1100px 620px at 12% -8%, #16394f 0%, transparent 58%),
+      radial-gradient(900px 560px at 88% 8%, #123b32 0%, transparent 55%),
+      linear-gradient(160deg,var(--bg) 0%,var(--bg2) 100%);
+    background-attachment:fixed; color:var(--fg); min-height:100vh; padding:24px;
+  }
+  .shell{max-width:1280px;margin:0 auto;background:var(--glass);
+    border:1px solid var(--border);border-radius:32px;padding:26px;
+    backdrop-filter:blur(22px)}
+  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+  .logo{width:38px;height:38px;border-radius:12px;background:var(--primary);
+    color:var(--primary-fg);display:grid;place-items:center;font-weight:700;font-size:18px}
+  h1{font-size:19px;letter-spacing:-.2px}
+  .sub{color:var(--muted);font-size:13.5px;margin:14px 0 22px;max-width:760px;line-height:1.65}
+  .pill{margin-left:auto;font-size:11.5px;color:var(--muted);border:1px solid var(--border);
+    border-radius:999px;padding:7px 14px;background:var(--glass2)}
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:18px}
+  @media(max-width:1000px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--glass2);border:1px solid var(--border);border-radius:var(--r);padding:20px}
+  .card h3{font-size:13px;font-weight:600}
+  .card .hint{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.55}
+  #drop{margin-top:14px;aspect-ratio:1;border:2px dashed var(--border);border-radius:18px;
+    display:grid;place-items:center;cursor:pointer;overflow:hidden;transition:.18s;
+    background:rgba(0,0,0,.16)}
+  #drop:hover,#drop.over{border-color:var(--primary);background:rgba(34,195,154,.07)}
+  #drop img{width:100%;height:100%;object-fit:cover}
+  #drop p{color:var(--muted);font-size:13px;text-align:center;padding:0 26px;line-height:1.6}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+  .tag{font-size:11px;padding:4px 10px;border-radius:999px;background:rgba(240,168,72,.14);
+    color:var(--amber);border:1px solid rgba(240,168,72,.3)}
+  .tag.k{background:rgba(34,195,154,.13);color:var(--primary);border-color:rgba(34,195,154,.3)}
+  .verdict{border-radius:var(--r);padding:24px;border:1px solid}
+  .verdict.known{background:rgba(34,195,154,.10);border-color:rgba(34,195,154,.35)}
+  .verdict.unknown{background:rgba(240,168,72,.10);border-color:rgba(240,168,72,.35)}
+  .kicker{font-size:11px;font-weight:600;letter-spacing:1.3px;text-transform:uppercase}
+  .verdict.known .kicker{color:var(--primary)} .verdict.unknown .kicker{color:var(--amber)}
+  .verdict h2{font-size:31px;margin:7px 0 10px;letter-spacing:-.6px}
+  .verdict p{color:var(--muted);font-size:13.5px;line-height:1.7}
+  .verdict b{color:var(--fg);font-weight:600}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+  @media(max-width:1200px){.two{grid-template-columns:1fr}}
+  .bar{margin-top:12px}
+  .bar .row{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px}
+  .bar .row span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+  .track{height:7px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
+  .fill{height:100%;border-radius:99px;background:linear-gradient(90deg,var(--primary),#4fd6b4)}
+  .gauge{position:relative;height:11px;border-radius:99px;margin:18px 0 9px;
+    background:linear-gradient(90deg,rgba(34,195,154,.55),rgba(240,168,72,.55))}
+  .gauge .mid{position:absolute;inset-block:-4px;left:50%;width:2px;background:rgba(255,255,255,.6)}
+  .gauge .knob{position:absolute;top:-5px;width:21px;height:21px;border-radius:50%;
+    background:var(--fg);border:3px solid var(--bg);transform:translateX(-50%);transition:.35s}
+  .glabels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+  .mono{font-variant-numeric:tabular-nums;font-weight:600}
+  .exgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:11px;margin-top:13px}
+  .exgrid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;border:1px solid var(--border)}
+  .exgrid figcaption{font-size:10.5px;color:var(--muted);margin-top:5px;text-align:center;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cam{width:100%;border-radius:14px;margin-top:13px;border:1px solid var(--border)}
+  .empty{display:grid;place-items:center;min-height:290px;color:var(--muted);font-size:13.5px}
+  .spin{width:26px;height:26px;border:3px solid var(--border);border-top-color:var(--primary);
+    border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 14px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .err{background:rgba(240,80,80,.12);border:1px solid rgba(240,80,80,.35);
+    border-radius:14px;padding:14px;font-size:12.5px;color:#ffb3b3;margin-top:14px;line-height:1.6}
+  footer{margin-top:22px;font-size:11.5px;color:var(--muted);text-align:center;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="logo">◆</div>
+    <h1>OPEN-WORLD WASTE CLASSIFICATION</h1>
+    <div class="pill" id="status">connecting…</div>
+  </header>
+
+  <p class="sub">
+    This model knows a set of waste categories &mdash; some it was taught, and some it
+    <b>discovered and named entirely on its own</b> from unlabelled data. Show it anything
+    outside that set and it will say so, then propose a name using no predefined list.
+  </p>
+
+  <div class="grid">
+    <section class="card">
+      <h3>Upload an image</h3>
+      <p class="hint">Click, or drag a photo onto the panel.</p>
+      <div id="drop"><p>Drop a waste image here</p></div>
+      <input id="file" type="file" accept="image/*" hidden />
+
+      <div style="margin-top:18px;border-top:1px solid var(--border);padding-top:15px">
+        <h3>Never seen &mdash; try these</h3>
+        <div class="tags" id="unseen"></div>
+      </div>
+      <div style="margin-top:15px">
+        <h3>Discovered by the system itself</h3>
+        <div class="tags" id="disc"></div>
+      </div>
+      <div id="err"></div>
+    </section>
+
+    <section id="out">
+      <div class="card empty">Results will appear here</div>
+    </section>
+  </div>
+
+  <footer>
+    Frozen OpenCLIP ViT-B/16 backbone &middot; supervised-contrastive projection &middot;
+    prototype rejection &middot; SigLIP clustering &middot; BLIP open-vocabulary naming<br />
+    Running locally on this machine. No data leaves the laptop.
+  </footer>
+</div>
+
+<script>
+const API = "";
+const $ = (s) => document.querySelector(s);
+const pct = (v) => (v * 100).toFixed(1) + "%";
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+fetch(API + "/health").then(r => r.json()).then(h => {
+  $("#status").textContent =
+    h.n_classes + " categories \u00b7 " + h.discovered_classes.length + " self-discovered";
+  $("#unseen").innerHTML = h.never_seen_classes
+    .filter(c => c !== "Animal Dead Body")
+    .map(c => `<span class="tag">${esc(c)}</span>`).join("");
+  $("#disc").innerHTML = h.discovered_classes
+    .map(c => `<span class="tag k">${esc(c)}</span>`).join("");
+}).catch(() => { $("#status").textContent = "backend not reachable"; });
+
+const drop = $("#drop"), fileInput = $("#file");
+drop.onclick = () => fileInput.click();
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = (e) => {
+  e.preventDefault(); drop.classList.remove("over");
+  if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]);
+};
+fileInput.onchange = (e) => { if (e.target.files[0]) send(e.target.files[0]); };
+
+async function send(file) {
+  $("#err").innerHTML = "";
+  drop.innerHTML = `<img src="${URL.createObjectURL(file)}" alt="uploaded image" />`;
+  $("#out").innerHTML =
+    `<div class="card empty"><div><div class="spin"></div>
+     Analysing… unknown items take a few seconds to caption.</div></div>`;
+  try {
+    const fd = new FormData(); fd.append("file", file);
+    const r = await fetch(API + "/predict", { method: "POST", body: fd });
+    if (!r.ok) throw new Error("server returned " + r.status);
+    render(await r.json());
+  } catch (e) {
+    $("#out").innerHTML = `<div class="card empty">Request failed</div>`;
+    $("#err").innerHTML =
+      `<div class="err"><b>${esc(e.message)}</b><br />
+       Is the backend window still open? It should say “Uvicorn running”.</div>`;
+  }
+}
+
+function render(d) {
+  const knob = Math.max(3, Math.min(97, (0.5 + d.rejection.margin / 4) * 100));
+  const bars = d.explanations.prototype_similarity.map(p => `
+    <div class="bar">
+      <div class="row"><span>${esc(p.class)}</span><span>${p.similarity.toFixed(3)}</span></div>
+      <div class="track"><div class="fill" style="width:${Math.max(2, Math.min(100, p.similarity * 100))}%"></div></div>
+    </div>`).join("");
+
+  const verdict = d.is_unknown ? `
+    <div class="verdict unknown">
+      <div class="kicker">Unknown category detected</div>
+      <h2>${esc(d.open_vocabulary_naming?.proposed_name || "unnamed")}</h2>
+      ${d.open_vocabulary_naming?.caption ? `<p>Described by the captioning model as
+        &ldquo;${esc(d.open_vocabulary_naming.caption)}&rdquo; &mdash; proposed with
+        <b>no candidate list</b> supplied.</p>` : ""}
+      <p style="margin-top:9px">Closest known category:
+        <b>${esc(d.nearest_known_class.class)}</b>
+        (${pct(d.nearest_known_class.similarity)}) &mdash; not close enough to accept.</p>
+    </div>` : `
+    <div class="verdict known">
+      <div class="kicker">Known category</div>
+      <h2>${esc(d.prediction.class)}</h2>
+      <p><b>${pct(d.prediction.confidence)}</b> confident &middot;
+         ${esc(d.prediction.waste_stream)} &middot; ${esc(d.prediction.biodegradable)}</p>
+    </div>`;
+
+  const cam = d.explanations.grad_cam_base64 ? `
+    <div class="card">
+      <h3>Where the model looked</h3>
+      <p class="hint">Grad-CAM over the final transformer block.</p>
+      <img class="cam" src="data:image/jpeg;base64,${d.explanations.grad_cam_base64}" alt="Grad-CAM heatmap" />
+    </div>` : "";
+
+  const ex = d.explanations.nearest_exemplars ? `
+    <div class="card" style="margin-top:18px">
+      <h3>Most similar training images</h3>
+      <p class="hint">What the model is reminded of.</p>
+      <div class="exgrid">${d.explanations.nearest_exemplars.map(e => `
+        <figure><img src="${API}${e.url}" alt="${esc(e.class)}" />
+        <figcaption>${esc(e.class)}</figcaption></figure>`).join("")}</div>
+    </div>` : "";
+
+  $("#out").innerHTML = verdict + `
+    <div class="card" style="margin-top:18px">
+      <h3>Rejection score</h3>
+      <p class="hint">Distance from the known-class prototypes, against a threshold
+         calibrated on held-out data. This is the decision itself, not an approximation.</p>
+      <div class="gauge"><div class="mid"></div><div class="knob" style="left:${knob}%"></div></div>
+      <div class="glabels"><span>known</span>
+        <span>threshold ${d.rejection.threshold.toFixed(3)}</span><span>unknown</span></div>
+      <p class="hint" style="margin-top:11px">score
+        <span class="mono">${d.rejection.score.toFixed(3)}</span> &middot; margin
+        <span class="mono">${d.rejection.margin > 0 ? "+" : ""}${d.rejection.margin.toFixed(3)}</span>
+      </p>
+    </div>
+    <div class="two">
+      <div class="card">
+        <h3>Similarity to each known category</h3>
+        <p class="hint">Top five of ${d.explanations.prototype_similarity.length >= 5 ? "all" : ""} categories.</p>
+        ${bars}
+      </div>
+      ${cam}
+    </div>` + ex;
+}
+</script>
+</body>
+</html>
