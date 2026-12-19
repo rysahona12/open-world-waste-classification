@@ -11,6 +11,7 @@ A vision-language waste classifier that refuses to guess: it classifies what it 
 ## 👥 Authors
 
 **Raisa Mahabub Ahona**
+
 **Sumaya Suimee**
 
 Supervisor: **Dr. Riasat Khan**, Associate Professor
